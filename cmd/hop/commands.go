@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -25,6 +26,16 @@ func cmdScan(_ []string) {
 		if p.Category != "" {
 			cats[p.Category] = true
 		}
+	}
+	if jsonOut {
+		res := jsonScan{jsonHeader: header(), Projects: len(idx.Projects), Categories: len(cats)}
+		pruned, err := pruneDeadPaths()
+		res.Pruned = pruned
+		if err != nil {
+			res.Warning = strings.TrimPrefix(i18n.Tf("cli.prune_failed", err), "hop: ")
+		}
+		writeJSON(os.Stdout, res)
+		return
 	}
 	fmt.Fprintln(os.Stderr, i18n.Tf("cli.scan_summary", len(idx.Projects), len(cats)))
 	// A prune failure is a warning here, not fatal: the scan is what the user
@@ -96,10 +107,21 @@ func cmdClean(args []string) {
 		// before the flag existed, would make `hop clean --dry-runn` prune the
 		// three stores and exit 0, indistinguishable from the preview asked for.
 		if a != "--dry-run" {
-			fmt.Fprintln(os.Stderr, i18n.Tf("cli.clean_unknown_arg", a))
-			os.Exit(2)
+			fail(2, codeUsage, i18n.Tf("cli.clean_unknown_arg", a))
 		}
 		dryRun = true
+	}
+	if jsonOut {
+		res := jsonClean{jsonHeader: header(), DryRun: dryRun, Paths: nonNil(core.DeadPaths())}
+		if !dryRun {
+			removed, err := pruneDeadPaths()
+			if err != nil {
+				fatal(err)
+			}
+			res.Removed = removed
+		}
+		writeJSON(os.Stdout, res)
+		return
 	}
 	if dryRun {
 		dead := core.DeadPaths()
@@ -131,10 +153,20 @@ func trackOrUntrack(args []string, track bool) {
 		args = []string{cwd}
 	}
 	changed, failed := false, false
+	var results []jsonTrackResult
+	// report tells one argument's outcome in the active mode: a line on stderr
+	// now, or an entry of the JSON result printed once they are all known.
+	report := func(path, status, message string) {
+		if jsonOut {
+			results = append(results, jsonTrackResult{Path: path, Status: status})
+			return
+		}
+		fmt.Fprintln(os.Stderr, message)
+	}
 	for _, arg := range args {
 		path := core.CanonicalDir(core.ExpandHome(arg))
 		if core.HasControlChars(path) {
-			fmt.Fprintln(os.Stderr, i18n.T("cli.unsafe_path"))
+			report(path, "unsafe_path", i18n.T("cli.unsafe_path"))
 			failed = true
 			continue
 		}
@@ -142,7 +174,7 @@ func trackOrUntrack(args []string, track bool) {
 		if track {
 			//nolint:gosec // path is the folder the user explicitly asked to track, already canonicalized and control-char checked; we only stat it to confirm it is a directory.
 			if fi, err := os.Stat(path); err != nil || !fi.IsDir() {
-				fmt.Fprintln(os.Stderr, i18n.Tf("cli.track_not_dir", arg))
+				report(path, "not_a_directory", i18n.Tf("cli.track_not_dir", arg))
 				failed = true
 				continue
 			}
@@ -152,9 +184,9 @@ func trackOrUntrack(args []string, track bool) {
 			}
 			if added {
 				changed = true
-				fmt.Fprintln(os.Stderr, i18n.Tf("cli.tracked", label))
+				report(path, "tracked", i18n.Tf("cli.tracked", label))
 			} else {
-				fmt.Fprintln(os.Stderr, i18n.Tf("cli.track_already", label))
+				report(path, "already_tracked", i18n.Tf("cli.track_already", label))
 			}
 			continue
 		}
@@ -164,14 +196,21 @@ func trackOrUntrack(args []string, track bool) {
 		}
 		if removed {
 			changed = true
-			fmt.Fprintln(os.Stderr, i18n.Tf("cli.untracked", label))
+			report(path, "untracked", i18n.Tf("cli.untracked", label))
 		} else {
-			fmt.Fprintln(os.Stderr, i18n.Tf("cli.track_not_found", label))
+			report(path, "not_tracked", i18n.Tf("cli.track_not_found", label))
 		}
 	}
 	// Rebuild so the change is reflected on the next `p` without waiting for a scan.
 	if changed {
 		core.BuildAndSaveIndex(core.ScanConfig(core.LoadSettings()))
+	}
+	if jsonOut {
+		writeJSON(os.Stdout, jsonTrack{jsonHeader: header(), Results: results})
+		if failed {
+			fail(1, codeRejected, "at least one path was rejected, see results")
+		}
+		return
 	}
 	// Exit code rule, git's: one rejected argument fails the command, even when
 	// the others went through. `hop track ~/Dowloads && …` must not print ok on a
@@ -267,6 +306,11 @@ func cmdImport(args []string) {
 // --list (where keywords are ignored) used to turn a typo into a full listing
 // with exit code 0. A single dash stays a keyword, so no existing invocation
 // changes meaning.
+//
+// --json prints every match with its rank and an ambiguous flag instead, see
+// printQueryJSON. It lists by itself, so --limit no longer needs --list, and
+// keywords next to --list are refused: a caller that reads the answer without a
+// human in between must not get the whole index for a search it narrowed.
 func cmdQuery(args []string) {
 	list := false
 	limit, capped := 0, false
@@ -280,25 +324,25 @@ func cmdQuery(args []string) {
 			// A following flag is a missing value, not a malformed one, the same
 			// reading cmdInit gives `hop init --cmd --foo`.
 			if i+1 >= len(args) || strings.HasPrefix(args[i+1], "-") {
-				fmt.Fprintln(os.Stderr, i18n.T("cli.query_limit_no_value"))
-				os.Exit(2)
+				fail(2, codeUsage, i18n.T("cli.query_limit_no_value"))
 			}
 			limit, capped = queryLimit(args[i+1]), true
 			i++
 		case strings.HasPrefix(a, "--limit="):
 			limit, capped = queryLimit(strings.TrimPrefix(a, "--limit=")), true
 		case strings.HasPrefix(a, "--"):
-			fmt.Fprintln(os.Stderr, i18n.Tf("cli.query_unknown_flag", a))
-			os.Exit(2)
+			fail(2, codeUsage, i18n.Tf("cli.query_unknown_flag", a))
 		default:
 			kws = append(kws, a)
 		}
 	}
 	// Checked after the loop, once the whole vector is known, so the answer does
 	// not depend on where --list sits relative to --limit.
-	if capped && !list {
-		fmt.Fprintln(os.Stderr, i18n.T("cli.query_limit_needs_list"))
-		os.Exit(2)
+	if capped && !list && !jsonOut {
+		fail(2, codeUsage, i18n.T("cli.query_limit_needs_list"))
+	}
+	if jsonOut && list && len(kws) > 0 {
+		fail(2, codeUsage, "--list ignores keywords, drop one or the other")
 	}
 	if list {
 		kws = nil // --list lists everything by frecency, keywords are ignored
@@ -319,6 +363,10 @@ func cmdQuery(args []string) {
 		matches = core.Resolve(idx.Projects, frec, kws, now, weights)
 	}
 
+	if jsonOut {
+		printQueryJSON(kws, matches, settings.Resolver.MinMargin, limit)
+		return
+	}
 	if list {
 		paths := safePaths(matches)
 		if len(paths) == 0 {
@@ -348,8 +396,7 @@ func cmdQuery(args []string) {
 func queryLimit(raw string) int {
 	n, err := strconv.Atoi(raw)
 	if err != nil || n < 1 {
-		fmt.Fprintln(os.Stderr, i18n.Tf("cli.query_limit_invalid", raw))
-		os.Exit(2)
+		fail(2, codeUsage, i18n.Tf("cli.query_limit_invalid", raw))
 	}
 	return n
 }
@@ -390,19 +437,41 @@ func pinOrUnpin(args []string, pin bool) {
 		if pin {
 			usage = "cli.pin_usage"
 		}
-		fmt.Fprintln(os.Stderr, i18n.T(usage))
-		os.Exit(2)
+		fail(2, codeUsage, i18n.T(usage))
 	}
 	settings := core.LoadSettings()
 	cfg := core.ScanConfig(settings)
-	idx, _ := core.LoadIndexOrBuild(cfg, true)
-	weights := core.RankWeights{Fuzzy: settings.Resolver.WFuzzy, Frecency: settings.Resolver.WFrecency}
-	matches := core.Resolve(idx.Projects, core.LoadFrecency(), args, time.Now(), weights)
-	if len(matches) == 0 {
-		fmt.Fprintln(os.Stderr, i18n.Tf("cli.no_project", strings.Join(args, " ")))
-		os.Exit(1)
+	idx, _ := core.LoadIndexOrBuild(cfg, !jsonOut)
+	p, exact := projectAtPath(idx.Projects, args)
+	if !exact {
+		weights := core.RankWeights{Fuzzy: settings.Resolver.WFuzzy, Frecency: settings.Resolver.WFrecency}
+		matches := core.Resolve(idx.Projects, core.LoadFrecency(), args, time.Now(), weights)
+		if len(matches) == 0 {
+			fail(1, codeNoMatch, i18n.Tf("cli.no_project", strings.Join(args, " ")))
+		}
+		// A person sees which project got pinned and undoes a wrong pick. A
+		// program reads a success, so it gets the candidates and no write.
+		if jsonOut && isAmbiguous(matches, settings.Resolver.MinMargin) {
+			failJSON(1, jsonError{
+				Code:    codeAmbiguous,
+				Message: "several projects match, run again with the exact path of one of them",
+				Matches: toJSONMatches(printableMatches(matches)),
+			})
+		}
+		p = matches[0].Project
 	}
-	p := matches[0].Project
+	if jsonOut {
+		write := core.RemovePin
+		if pin {
+			write = core.AddPin
+		}
+		changed, err := write(p.Path)
+		if err != nil {
+			fatal(err)
+		}
+		writeJSON(os.Stdout, jsonPin{jsonHeader: header(), Name: p.Name, Path: p.Path, Pinned: pin, Changed: changed})
+		return
+	}
 	if pin {
 		if _, err := core.AddPin(p.Path); err != nil {
 			fatal(err)
@@ -414,6 +483,27 @@ func pinOrUnpin(args []string, pin bool) {
 		fatal(err)
 	}
 	fmt.Fprintln(os.Stderr, i18n.Tf("cli.unpinned", p.Name))
+}
+
+// projectAtPath returns the indexed project args names by its exact path, the
+// only spelling that stays unambiguous when one project's path is a prefix of
+// another's. Only an absolute or ~ path counts, so a keyword that happens to
+// name a folder of the current directory is still a keyword.
+func projectAtPath(projects []core.Project, args []string) (core.Project, bool) {
+	if len(args) != 1 {
+		return core.Project{}, false
+	}
+	path := core.ExpandHome(args[0])
+	if !filepath.IsAbs(path) {
+		return core.Project{}, false
+	}
+	path = core.CanonicalDir(path)
+	for _, p := range projects {
+		if p.Path == path {
+			return p, true
+		}
+	}
+	return core.Project{}, false
 }
 
 func cmdNav(args []string) {
@@ -483,7 +573,7 @@ func cmdNav(args []string) {
 
 	// Ambiguous fragment (top two scores too close): open the Hub pre-filtered
 	// instead of guessing. Falls back to jumping when there is no terminal.
-	if len(matches) >= 2 && matches[0].Final-matches[1].Final < settings.Resolver.MinMargin {
+	if isAmbiguous(matches, settings.Resolver.MinMargin) {
 		if proj, key, err := tui.Run(idx.Projects, frec, cfg.Roots, settings.Hub.ActionAccess, opts, weights, strings.Join(args, " "), settings.UI.Theme); err == nil {
 			if proj != nil {
 				emitOutcome(actionOutcome(key, *proj, opts))
@@ -628,6 +718,10 @@ func completeMatches(names []string, frag string) []string {
 }
 
 func cmdConfig(_ []string) {
+	if jsonOut {
+		printConfigJSON()
+		return
+	}
 	if _, err := core.EnsureConfig(); err != nil {
 		fatal(err)
 	}
@@ -676,6 +770,10 @@ func tomlList(vals []string) string {
 }
 
 func cmdDoctor(_ []string) {
+	if jsonOut {
+		printDoctorJSON()
+		return
+	}
 	settings := core.LoadSettings()
 	cfg := core.ScanConfig(settings)
 	rootLbl, binLbl := i18n.T("cli.doctor.root"), i18n.T("cli.doctor.bin")

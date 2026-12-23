@@ -26,6 +26,10 @@ type command struct {
 	// machineFacing marks a subcommand whose stdout is a protocol rather than
 	// prose, so a help page must never be written to it.
 	machineFacing bool
+	// json marks a subcommand that answers --json. The others refuse the flag
+	// before running: setup would otherwise take it for nothing and write a
+	// config on what the caller meant as a read.
+	json bool
 }
 
 // commands is the whole subcommand set. nav and complete are the two
@@ -39,18 +43,18 @@ var commands = map[string]command{
 	"complete": {run: cmdComplete, machineFacing: true},
 	"setup":    {run: cmdSetup, helpKey: "cli.help.setup"},
 	"init":     {run: cmdInit, helpKey: "cli.help.init"},
-	"query":    {run: cmdQuery},
-	"scan":     {run: cmdScan},
+	"query":    {run: cmdQuery, json: true},
+	"scan":     {run: cmdScan, json: true},
 	"add":      {run: cmdAdd},
 	"prompt":   {run: cmdPrompt},
-	"config":   {run: cmdConfig},
-	"pin":      {run: cmdPin},
-	"unpin":    {run: cmdUnpin},
+	"config":   {run: cmdConfig, json: true},
+	"pin":      {run: cmdPin, json: true},
+	"unpin":    {run: cmdUnpin, json: true},
 	"import":   {run: cmdImport},
-	"track":    {run: cmdTrack},
-	"untrack":  {run: cmdUntrack},
-	"clean":    {run: cmdClean},
-	"doctor":   {run: cmdDoctor},
+	"track":    {run: cmdTrack, json: true},
+	"untrack":  {run: cmdUntrack, json: true},
+	"clean":    {run: cmdClean, json: true},
+	"doctor":   {run: cmdDoctor, json: true},
 }
 
 func main() {
@@ -69,6 +73,15 @@ func main() {
 			printCommandHelp(cmd.helpKey)
 			return
 		}
+		if !cmd.machineFacing {
+			if stripped, asked := takeJSONFlag(rest); asked {
+				enableJSON()
+				if !cmd.json {
+					fail(2, codeJSONUnsupported, fmt.Sprintf("%s does not support --json", args[0]))
+				}
+				rest = stripped
+			}
+		}
 		cmd.run(rest)
 		return
 	}
@@ -80,8 +93,10 @@ func main() {
 	default:
 		// A name hop does not know is an error even when a help flag follows it:
 		// `hop nope --help` is a typo to report, not a question to answer.
-		fmt.Fprintln(os.Stderr, i18n.Tf("cli.unknown_command", args[0]))
-		os.Exit(2)
+		if _, asked := takeJSONFlag(args); asked {
+			enableJSON()
+		}
+		fail(2, codeUnknownCommand, i18n.Tf("cli.unknown_command", args[0]))
 	}
 }
 
@@ -113,6 +128,5 @@ func printHelp() {
 }
 
 func fatal(err error) {
-	fmt.Fprintf(os.Stderr, "hop: %v\n", err)
-	os.Exit(1)
+	fail(1, codeInternal, fmt.Sprintf("hop: %v", err))
 }

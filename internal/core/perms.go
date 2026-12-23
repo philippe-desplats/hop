@@ -33,6 +33,26 @@ const (
 	StatePermUnreadable
 )
 
+// String names the status for machine-readable output. The names are part of the
+// JSON contract of `hop doctor --json`.
+func (s StatePermStatus) String() string {
+	switch s {
+	case StatePermOK:
+		return "ok"
+	case StatePermAbsent:
+		return "absent"
+	case StatePermWritable:
+		return "writable_by_others"
+	case StatePermForeign:
+		return "foreign_owner"
+	case StatePermSymlink:
+		return "symlink"
+	case StatePermUnreadable:
+		return "unreadable"
+	}
+	return "unknown"
+}
+
 // StatePermCheck is the verdict on one checked item.
 type StatePermCheck struct {
 	Path   string // absolute path, as hop uses it

@@ -41,6 +41,14 @@ func cmdInit(args []string) {
 			shell = a
 		}
 	}
+	if shell == "agents" {
+		if fromFlag { // names the shell function, which this block does not define
+			fmt.Fprintln(os.Stderr, i18n.Tf("cli.init_unknown_flag", "--cmd"))
+			os.Exit(2)
+		}
+		fmt.Print(agentsGuide)
+		return
+	}
 	name := flagName
 	if !fromFlag {
 		name = core.LoadSettings().Shell.Command

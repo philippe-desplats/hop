@@ -41,6 +41,7 @@ func TestHelpMentionsFlags(t *testing.T) {
 	for _, c := range []struct{ command, flag string }{
 		{"hop query ", "--limit"},
 		{"hop clean", "--dry-run"},
+		{"hop init agents", "AGENTS.md"},
 	} {
 		for lang, msgs := range catalog {
 			var cmdLine string

@@ -1,6 +1,7 @@
 package core
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,71 +13,71 @@ import (
 
 // Settings is the user config (~/.config/hop/config.toml).
 type Settings struct {
-	UI       UISettings       `toml:"ui"`
-	AI       AISettings       `toml:"ai"`
-	Shell    ShellSettings    `toml:"shell"`
-	Hub      HubSettings      `toml:"hub"`
-	Actions  ActionsSettings  `toml:"actions"`
-	Scan     ScanSettings     `toml:"scan"`
-	Resolver ResolverSettings `toml:"resolver"`
+	UI       UISettings       `toml:"ui" json:"ui"`
+	AI       AISettings       `toml:"ai" json:"ai"`
+	Shell    ShellSettings    `toml:"shell" json:"shell"`
+	Hub      HubSettings      `toml:"hub" json:"hub"`
+	Actions  ActionsSettings  `toml:"actions" json:"actions"`
+	Scan     ScanSettings     `toml:"scan" json:"scan"`
+	Resolver ResolverSettings `toml:"resolver" json:"resolver"`
 }
 
 // UISettings holds presentation preferences.
 type UISettings struct {
 	// Language: "auto" (detect from $LANG), or "en" / "fr" / "es" / "pt".
-	Language string `toml:"language"`
+	Language string `toml:"language" json:"language"`
 	// Theme: "auto" (detect terminal background), or "light" / "dark".
-	Theme string `toml:"theme"`
+	Theme string `toml:"theme" json:"theme"`
 }
 
 // AISettings selects the AI assistant bound to the Hub's c/r actions.
 type AISettings struct {
 	// Tool: "auto" (first installed in preference order), or a name
 	// ("claude" / "codex" / "aider" / "gemini").
-	Tool string `toml:"tool"`
+	Tool string `toml:"tool" json:"tool"`
 }
 
 // ResolverSettings tunes how a fragment is ranked and when ambiguity opens the Hub.
 type ResolverSettings struct {
-	WFuzzy    float64 `toml:"w_fuzzy"`    // weight of match quality
-	WFrecency float64 `toml:"w_frecency"` // weight of frecency
-	MinMargin float64 `toml:"min_margin"` // below this gap (1st vs 2nd), open the Hub instead of jumping
+	WFuzzy    float64 `toml:"w_fuzzy" json:"w_fuzzy"`       // weight of match quality
+	WFrecency float64 `toml:"w_frecency" json:"w_frecency"` // weight of frecency
+	MinMargin float64 `toml:"min_margin" json:"min_margin"` // below this gap (1st vs 2nd), open the Hub instead of jumping
 }
 
 type ShellSettings struct {
 	// Command is the daily shell function name (default "p"). --cmd overrides it.
-	Command string `toml:"command"`
+	Command string `toml:"command" json:"command"`
 }
 
 type HubSettings struct {
 	// ActionAccess: "tab" (Tab opens the menu), "shift" (tab plus uppercase-letter
 	// direct shortcuts), or "enter" (Enter opens the menu).
-	ActionAccess string `toml:"action_access"`
+	ActionAccess string `toml:"action_access" json:"action_access"`
 }
 
 type ActionsSettings struct {
-	Editor   string `toml:"editor"`    // command for the "open in editor" action
-	ShowTmux bool   `toml:"show_tmux"` // legacy: include the tmux action (superseded by Multiplexer)
+	Editor   string `toml:"editor" json:"editor"`       // command for the "open in editor" action
+	ShowTmux bool   `toml:"show_tmux" json:"show_tmux"` // legacy: include the tmux action (superseded by Multiplexer)
 	// Multiplexer drives the t action: "auto" (tmux if present, else zellij),
 	// "tmux", "zellij", or "off". When empty, show_tmux=true maps to "auto".
-	Multiplexer string         `toml:"multiplexer"`
-	Custom      []CustomAction `toml:"custom"` // user-defined [[actions.custom]] entries
+	Multiplexer string         `toml:"multiplexer" json:"multiplexer"`
+	Custom      []CustomAction `toml:"custom" json:"custom"` // user-defined [[actions.custom]] entries
 }
 
 // CustomAction is a user-defined Hub action ([[actions.custom]]).
 type CustomAction struct {
-	Key        string `toml:"key"`         // single letter, must not collide with a built-in
-	Label      string `toml:"label"`       // menu label
-	Command    string `toml:"command"`     // {path} and {name} are substituted
-	NeedsGit   bool   `toml:"needs_git"`   // hide outside a git repo
-	InTerminal bool   `toml:"in_terminal"` // true: run in the shell after cd; false: launch detached
+	Key        string `toml:"key" json:"key"`                 // single letter, must not collide with a built-in
+	Label      string `toml:"label" json:"label"`             // menu label
+	Command    string `toml:"command" json:"command"`         // {path} and {name} are substituted
+	NeedsGit   bool   `toml:"needs_git" json:"needs_git"`     // hide outside a git repo
+	InTerminal bool   `toml:"in_terminal" json:"in_terminal"` // true: run in the shell after cd; false: launch detached
 }
 
 type ScanSettings struct {
-	Roots     []string `toml:"roots"`
-	MaxDepth  int      `toml:"max_depth"`
-	Ignore    []string `toml:"ignore"`
-	Worktrees bool     `toml:"worktrees"` // also index git worktrees living outside the roots
+	Roots     []string `toml:"roots" json:"roots"`
+	MaxDepth  int      `toml:"max_depth" json:"max_depth"`
+	Ignore    []string `toml:"ignore" json:"ignore"`
+	Worktrees bool     `toml:"worktrees" json:"worktrees"` // also index git worktrees living outside the roots
 }
 
 func DefaultSettings() Settings {
@@ -102,6 +103,17 @@ func ConfigPath() string {
 	}
 	home, _ := os.UserHomeDir()
 	return filepath.Join(home, ".config", "hop", "config.toml")
+}
+
+// CheckConfig reports why the settings file cannot be parsed, or nil when it can
+// or does not exist. LoadSettings falls back to the defaults on such a file
+// without a word, so a caller showing the settings needs this to say so.
+func CheckConfig() error {
+	var s Settings
+	if _, err := toml.DecodeFile(ConfigPath(), &s); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
 }
 
 // LoadSettings reads the config over the defaults, so absent keys keep their

@@ -31,6 +31,7 @@ The catch with most switchers is they stop at the jump. `hop` treats the jump as
 - **Ordered multi-keyword matching** to narrow by sub-path (`p acme web`).
 - **Interactive fuzzy Hub** with a per-project action menu: cd, editor, AI assistant, git, remote, file manager, tmux or zellij session, and your own custom actions.
 - **AI-agnostic**: the assistant keys auto-detect Claude, Codex, Aider or Gemini, and you can pin a specific one in config.
+- **Usable by AI agents**: `--json` output with a stable contract, and `hop init agents` to tell any agent how to use it.
 - **Pin favorites** so they float to the top of the Hub, from the CLI or with a single key in the Hub.
 - **Jump back** to where you were with `p -` (and `p -2`, `p -3`).
 - **Forgets dead paths**: projects whose folder is gone are pruned.
@@ -133,6 +134,39 @@ hop query --list | fzf          # pipe every project into fzf
 hop query --list --limit 5      # the top 5 only, no need for head
 code "$(hop query acme web)"    # open the match in another tool
 ```
+
+## Use it from an AI agent
+
+An agent that can run a command can use `hop` to turn "the acme project" into a path. Print the usage block and paste it into the instruction file your agent reads (`AGENTS.md` or its equivalent, `hop` never writes there itself):
+
+```sh
+hop init agents
+```
+
+`--json` works on `query`, `scan`, `track`, `untrack`, `pin`, `unpin`, `clean`, `doctor` and `config` (read-only). `hop query` then returns every match, best first, instead of silently picking one:
+
+```sh
+hop query api --json --limit 2
+```
+
+```json
+{"schema":1,"query":["api"],"ambiguous":true,"total":3,"matches":[
+  {"name":"acme-api","path":"/p/work/acme-api","category":"work","score":0.91,"pinned":false,"tracked":false},
+  {"name":"globex-api","path":"/p/work/globex-api","category":"work","score":0.88,"pinned":false,"tracked":false}
+]}
+```
+
+(The real output is on one line.) `ambiguous` is true when the two best scores are closer than `[resolver] min_margin`, the test that makes `p` open the Hub instead of jumping. It is judged before `--limit` applies.
+
+The contract:
+
+- **Success** prints one JSON object on stdout and exits 0.
+- **Failure** prints `{"schema":1,"error":{"code":"...","message":"..."}}` on stderr. It exits 2 for a wrong usage and 1 for anything else. The codes are `usage`, `unknown_command`, `json_unsupported`, `no_match`, `ambiguous`, `rejected_argument` and `internal`. Messages are always in English and may be reworded, so branch on the code.
+- **`pin` and `unpin`** refuse an ambiguous keyword under `--json`, and return the candidates in `error.matches`. Run them again with the exact path.
+- **`track` and `untrack`** print one status per path on stdout, even when a rejected path makes them exit 1.
+- **`schema`** changes only when a field is renamed, removed or redefined. New fields can appear without notice.
+
+`hop query` never records a visit, so an agent looking projects up does not change your ranking.
 
 ## Coming from zoxide
 

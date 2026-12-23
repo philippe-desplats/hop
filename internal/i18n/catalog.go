@@ -174,6 +174,7 @@ Usage:
   hop scan               (Re)build the project index
   hop add <path>         Record a visit (frecency)
   hop init zsh [--cmd N] Print the shell integration (function "p" by default)
+  hop init agents        Print the usage block for AI agents (AGENTS.md)
   hop config             Interactive configuration editor
   hop pin <keyword>      Pin the matching project to the top of the Hub
   hop unpin <keyword>    Remove a pin
@@ -183,6 +184,9 @@ Usage:
   hop clean              Forget projects whose folder no longer exists (--dry-run to preview)
   hop doctor             Configuration diagnostics
   hop version            Print the version
+
+With --json, query, scan, track, untrack, pin, unpin, clean, doctor and config
+answer in JSON, for scripts and AI agents (see hop init agents).
 
 Daily, after  eval "$(hop init zsh)"  in ~/.zshrc:
   p <keyword>            jump straight to the best project
@@ -214,6 +218,7 @@ Run hop config later to change any of it.
 
 Usage:
   hop init [zsh|bash|fish] [--cmd NAME]
+  hop init agents
 
 Prints the shell function to evaluate from your startup file. It is what
 performs the cd: a child process cannot change its parent shell's directory,
@@ -228,6 +233,10 @@ The function is named p. --cmd NAME (or --cmd=NAME) renames it, as in
 hop init zsh --cmd proj. A name is letters, digits and _ only, not starting
 with a digit, and not the name of a shell. Set command under [shell] in the
 config file to make a new name the default.
+
+hop init agents
+Prints a Markdown block that tells an AI agent how to use hop, for AGENTS.md or
+whichever instruction file it reads. hop never writes to that file itself.
 `,
 	},
 	FR: {
@@ -401,6 +410,7 @@ Usage:
   hop scan               (Re)construit l'index des projets
   hop add <path>         Enregistre un accès (frécence)
   hop init zsh [--cmd N] Imprime l'intégration shell (fonction "p" par défaut)
+  hop init agents        Imprime le mode d'emploi pour agents IA (AGENTS.md)
   hop config             Éditeur de configuration interactif
   hop pin <mot-clé>      Épingle le projet correspondant en tête du Hub
   hop unpin <mot-clé>    Retire un épinglage
@@ -410,6 +420,9 @@ Usage:
   hop clean              Oublie les projets dont le dossier n'existe plus (--dry-run pour prévisualiser)
   hop doctor             Diagnostic de configuration
   hop version            Affiche la version
+
+Avec --json, query, scan, track, untrack, pin, unpin, clean, doctor et config
+répondent en JSON, pour les scripts et les agents IA (voir hop init agents).
 
 Au quotidien, après  eval "$(hop init zsh)"  dans ~/.zshrc :
   p <mot-clé>            saut direct vers le meilleur projet
@@ -442,6 +455,7 @@ hop config permet de tout modifier ensuite.
 
 Usage:
   hop init [zsh|bash|fish] [--cmd NOM]
+  hop init agents
 
 Imprime la fonction shell à évaluer depuis ton fichier de démarrage. C'est elle
 qui fait le cd : un processus fils ne peut pas changer le répertoire de son
@@ -456,6 +470,10 @@ La fonction s'appelle p. --cmd NOM (ou --cmd=NOM) la renomme, par exemple
 hop init zsh --cmd proj. Un nom ne contient que lettres, chiffres et _, ne
 commence pas par un chiffre, et n'est pas un nom de shell. Renseigne command
 dans la section [shell] du fichier de config pour en faire le nom par défaut.
+
+hop init agents
+Affiche un bloc Markdown qui explique hop à un agent IA, à coller dans AGENTS.md
+ou dans le fichier d'instructions qu'il lit. hop n'écrit jamais dans ce fichier.
 `,
 	},
 	ES: {
@@ -629,6 +647,7 @@ Uso:
   hop scan               (Re)construye el índice de proyectos
   hop add <path>         Registra un acceso (frecencia)
   hop init zsh [--cmd N] Imprime la integración del shell (función "p" por defecto)
+  hop init agents        Imprime las instrucciones para agentes de IA (AGENTS.md)
   hop config             Editor de configuración interactivo
   hop pin <palabra>      Fija el proyecto correspondiente arriba del Hub
   hop unpin <palabra>    Quita una fijación
@@ -638,6 +657,9 @@ Uso:
   hop clean              Olvida proyectos cuya carpeta ya no existe (--dry-run para previsualizar)
   hop doctor             Diagnóstico de configuración
   hop version            Muestra la versión
+
+Con --json, query, scan, track, untrack, pin, unpin, clean, doctor y config
+responden en JSON, para scripts y agentes de IA (ver hop init agents).
 
 A diario, tras  eval "$(hop init zsh)"  en ~/.zshrc:
   p <palabra>            salta directo al mejor proyecto
@@ -670,6 +692,7 @@ Ejecuta hop config más tarde para cambiar cualquier cosa.
 
 Uso:
   hop init [zsh|bash|fish] [--cmd NOMBRE]
+  hop init agents
 
 Imprime la función del shell que debes evaluar desde tu archivo de inicio. Es
 ella la que hace el cd: un proceso hijo no puede cambiar el directorio de su
@@ -684,6 +707,10 @@ La función se llama p. --cmd NOMBRE (o --cmd=NOMBRE) la renombra, por ejemplo
 hop init zsh --cmd proj. Un nombre solo lleva letras, dígitos y _, no empieza
 por un dígito y no es un nombre de shell. Define command en la sección [shell]
 del archivo de configuración para que ese nombre sea el predeterminado.
+
+hop init agents
+Imprime un bloque Markdown que explica hop a un agente de IA, para AGENTS.md o el
+archivo de instrucciones que lea. hop nunca escribe en ese archivo.
 `,
 	},
 	PT: {
@@ -857,6 +884,7 @@ Uso:
   hop scan               (Re)constrói o índice de projetos
   hop add <path>         Registra um acesso (frecência)
   hop init zsh [--cmd N] Imprime a integração do shell (função "p" por padrão)
+  hop init agents        Imprime as instruções para agentes de IA (AGENTS.md)
   hop config             Editor de configuração interativo
   hop pin <palavra>      Fixa o projeto correspondente no topo do Hub
   hop unpin <palavra>    Remove uma fixação
@@ -866,6 +894,9 @@ Uso:
   hop clean              Esquece projetos cuja pasta não existe mais (--dry-run para pré-visualizar)
   hop doctor             Diagnóstico de configuração
   hop version            Mostra a versão
+
+Com --json, query, scan, track, untrack, pin, unpin, clean, doctor e config
+respondem em JSON, para scripts e agentes de IA (ver hop init agents).
 
 No dia a dia, após  eval "$(hop init zsh)"  em ~/.zshrc:
   p <palavra>            salta direto para o melhor projeto
@@ -898,6 +929,7 @@ Execute hop config depois para mudar qualquer coisa.
 
 Uso:
   hop init [zsh|bash|fish] [--cmd NOME]
+  hop init agents
 
 Imprime a função de shell a ser avaliada a partir do seu arquivo de
 inicialização. É ela que faz o cd: um processo filho não pode mudar o diretório
@@ -912,6 +944,10 @@ A função se chama p. --cmd NOME (ou --cmd=NOME) a renomeia, por exemplo
 hop init zsh --cmd proj. Um nome tem apenas letras, dígitos e _, não começa por
 um dígito e não é um nome de shell. Defina command na seção [shell] do arquivo
 de configuração para tornar o novo nome o padrão.
+
+hop init agents
+Imprime um bloco Markdown que explica o hop a um agente de IA, para o AGENTS.md ou
+o arquivo de instruções que ele lê. O hop nunca escreve nesse arquivo.
 `,
 	},
 }

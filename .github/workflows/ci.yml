@@ -24,7 +24,7 @@ jobs:
     steps:
       - name: Harden runner
         if: runner.os == 'Linux' # harden-runner agent is Linux-only
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       - name: Checkout
@@ -46,7 +46,7 @@ jobs:
     steps:
       - name: Harden runner
         if: runner.os == 'Linux' # harden-runner agent is Linux-only
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       - name: Checkout
@@ -56,7 +56,7 @@ jobs:
         with:
           go-version: "1.26.x" # latest patch of the 1.26 line, so builds and scans get stdlib security fixes
       - name: golangci-lint
-        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
         with:
           # Pinned so CI matches the local gate documented in CLAUDE.md. Dependabot
           # bumps the action `uses:` ref but not this field, so bump it by hand.
